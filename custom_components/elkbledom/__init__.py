@@ -88,7 +88,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     instance.brightness_mode = brightness_mode
 
     coordinator = BLEDOMCoordinator(hass, instance)
-    await coordinator.async_config_entry_first_refresh()
+    # Don't block startup on the first BLE connection. An out-of-range or busy
+    # strip can take minutes to fail; the entities come up now and fill in later.
+    entry.async_create_background_task(hass, coordinator.async_refresh(), f"{DOMAIN}-initial-refresh-{entry.entry_id}")
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "instance": instance,

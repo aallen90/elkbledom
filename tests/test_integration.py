@@ -94,3 +94,30 @@ async def test_light_rgb_turn_on(hass: HomeAssistant, setup_integration, mock_wr
     assert mock_write.await_count >= 1
     rgb = hass.states.get(entity_id).attributes.get(light.ATTR_RGB_COLOR)
     assert rgb is not None and len(rgb) == 3
+
+
+async def test_setup_does_not_wait_for_ble_connection(hass: HomeAssistant, mock_bluetooth, mock_write) -> None:
+    """Setup completes even if the strip never answers (regression: blocked HA startup)."""
+    import asyncio
+    from unittest.mock import patch
+
+    from homeassistant.const import CONF_MAC
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    from tests.conftest import TEST_MAC, TEST_NAME
+
+    async def hang(*_args, **_kwargs):
+        await asyncio.Event().wait()
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=TEST_NAME,
+        data={CONF_MAC: TEST_MAC, "name": TEST_NAME},
+        unique_id=TEST_MAC,
+    )
+    entry.add_to_hass(hass)
+    with patch("custom_components.elkbledom.device.BLEDOMInstance.update", side_effect=hang):
+        assert await asyncio.wait_for(hass.config_entries.async_setup(entry.entry_id), timeout=10)
+        await hass.async_block_till_done(wait_background_tasks=False)
+    assert entry.state is ConfigEntryState.LOADED
+    assert await hass.config_entries.async_unload(entry.entry_id)
