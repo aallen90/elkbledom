@@ -60,6 +60,7 @@ class BLEDOMLight(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, LightEnti
         self._attr_supported_features = LightEntityFeature.EFFECT
         self._attr_color_mode = ColorMode.COLOR_TEMP
         self._attr_name = name
+        self._device_name = name
         self._attr_effect = None
         self._attr_unique_id = self._instance.address
         self._attr_has_entity_name = True
@@ -116,7 +117,7 @@ class BLEDOMLight(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, LightEnti
         """Return device info."""
         return DeviceInfo(
             identifiers={(DOMAIN, self._instance.address)},
-            name=self.name,
+            name=self._device_name,
             manufacturer="ELK",
             model=self._instance._model or "BLEDOM",
             connections={(device_registry.CONNECTION_BLUETOOTH, self._instance.address)},
