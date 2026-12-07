@@ -1,35 +1,40 @@
 [project]
 name = "elkbledom"
-version = "1.6.3"
+version = "1.8.4"
 description = "Home Assistant integration for ELK-BLEDOM and compatible Bluetooth LED controllers"
 readme = "README.md"
 license = {text = "Apache-2.0"}
-requires-python = ">=3.11"
+requires-python = ">=3.14.2"
 dependencies = [
-    "homeassistant",
+    "homeassistant>=2026.12.0",
     "bleak>=2.0.0",
     "bleak-retry-connector>=3.5.0",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
-    "pytest",
-    "pytest-asyncio",
-    "pytest-homeassistant-custom-component",
     "ruff",
+    "ty",
 ]
 
-[tool.pyright]
-pythonVersion = "3.11"
-typeCheckingMode = "basic"
-# These modules are runtime dependencies provided by HA
-reportMissingImports = false
-reportMissingModuleSource = false
-
 [tool.ruff]
-target-version = "py311"
+target-version = "py314"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B"]
+select = ["E", "F", "W", "I", "UP", "B", "TID"]
 ignore = ["E501"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"voluptuous".msg = "Use probatio instead. Home Assistant no longer installs voluptuous."
+
+[tool.ty.src]
+include = ["custom_components"]
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.rules]
+# HA entities override writable Entity attributes (is_on, device_info, ...) with
+# properties. This is the documented HA pattern and works at runtime.
+incompatible-property-override = "ignore"
