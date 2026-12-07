@@ -2,15 +2,15 @@ import asyncio
 import logging
 from typing import Any
 
-import voluptuous as vol
+import probatio
 from homeassistant import config_entries
 from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
     async_discovered_service_info,
 )
+from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.const import CONF_MAC
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.device_registry import format_mac
 
 from .const import (
@@ -26,9 +26,10 @@ from .const import (
 from .device import BLEDOMInstance, DeviceData
 
 LOGGER = logging.getLogger(__name__)
-DATA_SCHEMA = vol.Schema({("host"): str})
+DATA_SCHEMA = probatio.Schema({("host"): str})
 
 MANUAL_MAC = "manual"
+
 
 class BLEDOMFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
@@ -41,23 +42,21 @@ class BLEDOMFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self._discovery_info: BluetoothServiceInfoBleak | None = None
         self._discovered_devices = []
 
-#    async def async_step_bluetooth(
-#        self, discovery_info: BluetoothServiceInfoBleak
-#    ) -> FlowResult:
-#        """Handle the bluetooth discovery step."""
-#        LOGGER.debug("Discovered bluetooth devices, step bluetooth, : %s , %s", discovery_info.address, discovery_info.name)
-#        await self.async_set_unique_id(discovery_info.address)
-#        self._abort_if_unique_id_configured()
-#        device = DeviceData(self.hass, discovery_info)
-#        if device.is_supported:
-#            self._discovered_devices.append(device)
-#            return await self.async_step_bluetooth_confirm()
-#        else:
-#            return self.async_abort(reason="not_supported")
+    #    async def async_step_bluetooth(
+    #        self, discovery_info: BluetoothServiceInfoBleak
+    #    ) -> ConfigFlowResult:
+    #        """Handle the bluetooth discovery step."""
+    #        LOGGER.debug("Discovered bluetooth devices, step bluetooth, : %s , %s", discovery_info.address, discovery_info.name)
+    #        await self.async_set_unique_id(discovery_info.address)
+    #        self._abort_if_unique_id_configured()
+    #        device = DeviceData(self.hass, discovery_info)
+    #        if device.is_supported:
+    #            self._discovered_devices.append(device)
+    #            return await self.async_step_bluetooth_confirm()
+    #        else:
+    #            return self.async_abort(reason="not_supported")
 
-    async def async_step_bluetooth(
-        self, discovery_info: BluetoothServiceInfoBleak
-    ) -> FlowResult:
+    async def async_step_bluetooth(self, discovery_info: BluetoothServiceInfoBleak) -> ConfigFlowResult:
         LOGGER.debug("Discovered device: address=%s, name=%s", discovery_info.address, discovery_info.name)
         if not discovery_info.address or not discovery_info.name:
             LOGGER.error("Invalid discovery info: %s", discovery_info)
@@ -73,19 +72,13 @@ class BLEDOMFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             LOGGER.debug("Device not supported: %s", discovery_info.name)
             return self.async_abort(reason="not_supported")
 
-
-
-    async def async_step_bluetooth_confirm(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    async def async_step_bluetooth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Confirm discovery."""
         LOGGER.debug("Discovered bluetooth devices, step bluetooth confirm, : %s", user_input)
         self._set_confirm_only()
         return await self.async_step_user()
 
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Handle the user step to pick discovered device."""
         if user_input is not None:
             if user_input[CONF_MAC] == MANUAL_MAC:
@@ -118,22 +111,21 @@ class BLEDOMFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         for device in self._discovered_devices:
             LOGGER.debug("Discovered supported devices: %s - %s - %s", device.name, device.address, device.rssi)
 
-        mac_dict = { dev.address: dev.name for dev in self._discovered_devices }
+        mac_dict = {dev.address: dev.name for dev in self._discovered_devices}
         mac_dict[MANUAL_MAC] = "Manually add a MAC address"
         return self.async_show_form(
-            step_id="user", data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_MAC): vol.In(mac_dict),
-                    vol.Required("name"): str
-                }
+            step_id="user",
+            data_schema=probatio.Schema(
+                {probatio.Required(CONF_MAC): probatio.In(mac_dict), probatio.Required("name"): str}
             ),
-            errors={})
+            errors={},
+        )
 
-    async def async_step_validate(self, user_input: "dict[str, Any] | None" = None):
+    async def async_step_validate(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             if "flicker" in user_input:
                 if user_input["flicker"]:
-                    return self.async_create_entry(title=self.name, data={CONF_MAC: self.mac, "name": self.name})
+                    return self.async_create_entry(title=self.name or "", data={CONF_MAC: self.mac, "name": self.name})
                 return self.async_abort(reason="cannot_validate")
 
             if "retry" in user_input and not user_input["retry"]:
@@ -143,20 +135,16 @@ class BLEDOMFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         if error:
             return self.async_show_form(
-                step_id="validate", data_schema=vol.Schema(
-                    {
-                        vol.Required("retry"): bool
-                    }
-                ), errors={"base": "connect"})
+                step_id="validate",
+                data_schema=probatio.Schema({probatio.Required("retry"): bool}),
+                errors={"base": "connect"},
+            )
 
         return self.async_show_form(
-            step_id="validate", data_schema=vol.Schema(
-                {
-                    vol.Required("flicker"): bool
-                }
-            ), errors={})
+            step_id="validate", data_schema=probatio.Schema({probatio.Required("flicker"): bool}), errors={}
+        )
 
-    async def async_step_manual(self, user_input: "dict[str, Any] | None" = None):
+    async def async_step_manual(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             self.mac = user_input[CONF_MAC]
             self.name = user_input["name"]
@@ -164,18 +152,16 @@ class BLEDOMFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             return await self.async_step_validate()
 
         return self.async_show_form(
-            step_id="manual", data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_MAC): str,
-                    vol.Required("name"): str
-                }
-            ), errors={})
+            step_id="manual",
+            data_schema=probatio.Schema({probatio.Required(CONF_MAC): str, probatio.Required("name"): str}),
+            errors={},
+        )
 
     async def toggle_light(self):
         try:
             if not self._instance:
                 self._instance = BLEDOMInstance(self.mac, False, 120, self.hass)
-            #init commands
+            # init commands
             await self._instance._init_command()
             await self._instance.update()
             if self._instance.is_on:
@@ -196,11 +182,11 @@ class BLEDOMFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(entry: config_entries.ConfigEntry):
+    def async_get_options_flow(config_entry: config_entries.ConfigEntry):
         return OptionsFlowHandler()
 
-class OptionsFlowHandler(config_entries.OptionsFlow):
 
+class OptionsFlowHandler(config_entries.OptionsFlow):
     async def async_step_init(self, _user_input=None):
         """Manage the options."""
         return await self.async_step_user()
@@ -231,26 +217,27 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Optional(CONF_RESET, default=options.get(CONF_RESET)): bool,
-                    vol.Optional(CONF_DELAY, default=options.get(CONF_DELAY)): int,
-                    vol.Optional(
+                    probatio.Optional(CONF_RESET, default=options.get(CONF_RESET)): bool,
+                    probatio.Optional(CONF_DELAY, default=options.get(CONF_DELAY)): int,
+                    probatio.Optional(
                         CONF_RGB_GAIN_R,
                         default=options.get(CONF_RGB_GAIN_R, 1.0),
-                    ): vol.All(vol.Coerce(float), vol.Range(min=0.0, max=3.0)),
-                    vol.Optional(
+                    ): probatio.All(probatio.Coerce(float), probatio.Range(min=0.0, max=3.0)),
+                    probatio.Optional(
                         CONF_RGB_GAIN_G,
                         default=options.get(CONF_RGB_GAIN_G, 1.0),
-                    ): vol.All(vol.Coerce(float), vol.Range(min=0.0, max=3.0)),
-                    vol.Optional(
+                    ): probatio.All(probatio.Coerce(float), probatio.Range(min=0.0, max=3.0)),
+                    probatio.Optional(
                         CONF_RGB_GAIN_B,
                         default=options.get(CONF_RGB_GAIN_B, 1.0),
-                    ): vol.All(vol.Coerce(float), vol.Range(min=0.0, max=3.0)),
-                    vol.Optional(
+                    ): probatio.All(probatio.Coerce(float), probatio.Range(min=0.0, max=3.0)),
+                    probatio.Optional(
                         CONF_BRIGHTNESS_MODE,
                         default=options.get(CONF_BRIGHTNESS_MODE, "auto"),
-                    ): vol.In(BRIGHTNESS_MODES),
+                    ): probatio.In(BRIGHTNESS_MODES),
                 }
-            ), errors=errors
+            ),
+            errors=errors,
         )

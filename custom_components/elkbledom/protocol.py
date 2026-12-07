@@ -5,11 +5,11 @@ the BLE protocol used by ELK-BLEDDM and compatible LED controllers.
 
 Command Format: [0x7e, length/prefix, command, params..., checksum, 0xef]
 """
+
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
 
 LOGGER = logging.getLogger(__name__)
 
@@ -29,13 +29,14 @@ __all__ = [
 
 
 # Command byte constants
-CMD_START = 0x7e
-CMD_END = 0xef
+CMD_START = 0x7E
+CMD_END = 0xEF
 
 
 @dataclass
 class NotificationData:
     """Parsed notification data from device."""
+
     cmd_type: int
     raw_data: bytes
     # Power state
@@ -69,7 +70,7 @@ def build_color_cmd(r: int, g: int, b: int) -> list[int]:
     Returns:
         9-byte command array
     """
-    return [0x7e, 0x07, 0x05, 0x03, r & 0xff, g & 0xff, b & 0xff, 0x10, 0xef]
+    return [0x7E, 0x07, 0x05, 0x03, r & 0xFF, g & 0xFF, b & 0xFF, 0x10, 0xEF]
 
 
 def build_brightness_cmd(brightness: int) -> list[int]:
@@ -82,7 +83,7 @@ def build_brightness_cmd(brightness: int) -> list[int]:
         9-byte command array
     """
     level = max(0, min(100, brightness))
-    return [0x7e, 0x04, 0x01, level, 0xff, 0xff, 0xff, 0x00, 0xef]
+    return [0x7E, 0x04, 0x01, level, 0xFF, 0xFF, 0xFF, 0x00, 0xEF]
 
 
 def build_effect_cmd(effect_id: int, template: list[int]) -> list[int]:
@@ -97,7 +98,7 @@ def build_effect_cmd(effect_id: int, template: list[int]) -> list[int]:
     """
     cmd = list(template)
     if len(cmd) >= 4:
-        cmd[3] = effect_id & 0xff
+        cmd[3] = effect_id & 0xFF
     return cmd
 
 
@@ -113,7 +114,7 @@ def build_effect_speed_cmd(speed: int, template: list[int]) -> list[int]:
     """
     cmd = list(template)
     if len(cmd) >= 4:
-        cmd[3] = speed & 0xff
+        cmd[3] = speed & 0xFF
     return cmd
 
 
@@ -126,7 +127,7 @@ def build_mic_effect_cmd(effect_id: int) -> list[int]:
     Returns:
         9-byte command array
     """
-    return [0x7e, 0x00, 0x06, effect_id & 0x0f, 0xff, 0xff, 0xff, 0x00, 0xef]
+    return [0x7E, 0x00, 0x06, effect_id & 0x0F, 0xFF, 0xFF, 0xFF, 0x00, 0xEF]
 
 
 def build_mic_sensitivity_cmd(sensitivity: int) -> list[int]:
@@ -139,7 +140,7 @@ def build_mic_sensitivity_cmd(sensitivity: int) -> list[int]:
         9-byte command array
     """
     level = max(0, min(100, sensitivity))
-    return [0x7e, 0x00, 0x07, level, 0xff, 0xff, 0xff, 0x00, 0xef]
+    return [0x7E, 0x00, 0x07, level, 0xFF, 0xFF, 0xFF, 0x00, 0xEF]
 
 
 def build_mic_enable_cmd(enable: bool) -> list[int]:
@@ -151,15 +152,11 @@ def build_mic_enable_cmd(enable: bool) -> list[int]:
     Returns:
         9-byte command array
     """
-    return [0x7e, 0x00, 0x06, 0x01 if enable else 0x00, 0xff, 0xff, 0xff, 0x00, 0xef]
+    return [0x7E, 0x00, 0x06, 0x01 if enable else 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0xEF]
 
 
 def build_rgbw_channels_cmd(
-    r_on: bool = True,
-    g_on: bool = True,
-    b_on: bool = True,
-    w_on: bool = True,
-    mode: int = 0
+    r_on: bool = True, g_on: bool = True, b_on: bool = True, w_on: bool = True, mode: int = 0
 ) -> list[int]:
     """Build RGBW channel control command.
 
@@ -177,7 +174,7 @@ def build_rgbw_channels_cmd(
     g_val = 0x01 if g_on else 0x00
     b_val = 0x01 if b_on else 0x00
     w_val = 0x01 if w_on else 0x00
-    return [0x7e, 0x00, 0x80, r_val, g_val, b_val, w_val, mode & 0x0f, 0xef]
+    return [0x7E, 0x00, 0x80, r_val, g_val, b_val, w_val, mode & 0x0F, 0xEF]
 
 
 def build_rgb_order_cmd(r_position: int, g_position: int, b_position: int) -> list[int]:
@@ -191,7 +188,7 @@ def build_rgb_order_cmd(r_position: int, g_position: int, b_position: int) -> li
     Returns:
         9-byte command array
     """
-    return [0x7e, 0x06, 0x81, r_position & 0x03, g_position & 0x03, b_position & 0x03, 0xff, 0x00, 0xef]
+    return [0x7E, 0x06, 0x81, r_position & 0x03, g_position & 0x03, b_position & 0x03, 0xFF, 0x00, 0xEF]
 
 
 def build_scheduler_cmd(
@@ -199,7 +196,7 @@ def build_scheduler_cmd(
     hours: int,
     minutes: int,
     days: int,
-    enabled: bool
+    enabled: bool,
 ) -> list[int]:
     """Build scheduler command.
 
@@ -213,29 +210,23 @@ def build_scheduler_cmd(
     Returns:
         9-byte command array
     """
-    days_with_flag = (days & 0x7f) | (0x80 if enabled else 0x00)
-    return [0x7e, 0x00, 0x82, hours & 0x1f, minutes & 0x3f, 0x00, mode & 0x01, days_with_flag, 0xef]
+    days_with_flag = (days & 0x7F) | (0x80 if enabled else 0x00)
+    return [0x7E, 0x00, 0x82, hours & 0x1F, minutes & 0x3F, 0x00, mode & 0x01, days_with_flag, 0xEF]
 
 
-def build_time_sync_cmd(dt: datetime | None = None) -> list[int]:
+def build_time_sync_cmd(hour: int, minute: int, second: int, day_of_week: int) -> list[int]:
     """Build time synchronization command.
 
     Args:
-        dt: Datetime to sync, or None for current time
+        hour: Hour (0-23)
+        minute: Minute (0-59)
+        second: Second (0-59)
+        day_of_week: Day of week, 1=Monday ... 7=Sunday (ISO weekday)
 
     Returns:
         9-byte command array
     """
-    if dt is None:
-        dt = datetime.now()
-
-    hour = dt.hour
-    minute = dt.minute
-    second = dt.second
-    # Python weekday: 0=Monday, but device expects 1=Monday
-    weekday = dt.weekday() + 1
-
-    return [0x7e, 0x07, 0x83, hour, minute, second, weekday, 0xff, 0xef]
+    return [0x7E, 0x07, 0x83, hour, minute, second, day_of_week, 0xFF, 0xEF]
 
 
 def parse_notification(data: bytes | bytearray) -> NotificationData | None:
@@ -258,11 +249,11 @@ def parse_notification(data: bytes | bytearray) -> NotificationData | None:
     if cmd_type == 0x85 and len(data) >= 9:
         result.timer_on_hour = data[3]
         result.timer_on_minute = data[4]
-        result.timer_on_days = data[5] & 0x7f
+        result.timer_on_days = data[5] & 0x7F
         result.timer_on_enabled = bool(data[5] & 0x80)
         result.timer_off_hour = data[6]
         result.timer_off_minute = data[7]
-        result.timer_off_days = data[8] & 0x7f
+        result.timer_off_days = data[8] & 0x7F
         result.timer_off_enabled = bool(data[8] & 0x80)
         return result
 
@@ -272,7 +263,7 @@ def parse_notification(data: bytes | bytearray) -> NotificationData | None:
         hour, minute = data[3], data[4]
         mode = data[6]  # 0 = on timer, 1 = off timer
         days_enabled = data[7]
-        days = days_enabled & 0x7f
+        days = days_enabled & 0x7F
         enabled = bool(days_enabled & 0x80)
         if mode == 0:
             result.timer_on_hour = hour
@@ -296,7 +287,7 @@ def parse_notification(data: bytes | bytearray) -> NotificationData | None:
     # Status response (0x01) - power and color state
     if cmd_type == 0x01 and len(data) >= 9 and data[8] == CMD_END:
         power_state = data[3]
-        if power_state in [0x23, 0xf0, 0x01]:
+        if power_state in [0x23, 0xF0, 0x01]:
             result.is_on = True
         elif power_state in [0x24, 0x00]:
             result.is_on = False
@@ -304,11 +295,11 @@ def parse_notification(data: bytes | bytearray) -> NotificationData | None:
         # Try to parse RGB color if available
         if len(data) >= 8:
             r, g, b = data[4], data[5], data[6]
-            if r != 0xff or g != 0xff or b != 0xff:
+            if r != 0xFF or g != 0xFF or b != 0xFF:
                 result.rgb_color = (r, g, b)
 
         # Brightness might be in data[7]
-        if len(data) >= 8 and data[7] != 0xff:
+        if len(data) >= 8 and data[7] != 0xFF:
             brightness_percent = data[7]
             result.brightness = int(brightness_percent * 255 / 100)
 

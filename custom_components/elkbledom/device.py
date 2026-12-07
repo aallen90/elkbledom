@@ -3,6 +3,7 @@
 This module contains the main BLEDOMInstance class for managing
 Bluetooth LE connections and device state.
 """
+
 import asyncio
 import json
 import logging
@@ -10,7 +11,7 @@ import traceback
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Any, TypeVar, cast
+from typing import Any, cast
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.device import BLEDevice
@@ -54,19 +55,16 @@ __all__ = [
 DEFAULT_ATTEMPTS = 3
 BLEAK_BACKOFF_TIME = 0.25
 RETRY_BACKOFF_EXCEPTIONS = (BleakDBusError,)
-WrapFuncType = TypeVar("WrapFuncType", bound=Callable[..., Any])
 
 
-def retry_bluetooth_connection_error(func: WrapFuncType) -> WrapFuncType:
+def retry_bluetooth_connection_error[WrapFuncType: Callable[..., Any]](func: WrapFuncType) -> WrapFuncType:
     """Define a wrapper to retry on bleak error.
 
     The accessory is allowed to disconnect us any time so
     we need to retry the operation.
     """
 
-    async def _async_wrap_retry_bluetooth_connection_error(
-        self: "BLEDOMInstance", *args: Any, **kwargs: Any
-    ) -> Any:
+    async def _async_wrap_retry_bluetooth_connection_error(self: BLEDOMInstance, *args: Any, **kwargs: Any) -> Any:
         attempts = DEFAULT_ATTEMPTS
         max_attempts = attempts - 1
 
@@ -79,20 +77,58 @@ def retry_bluetooth_connection_error(func: WrapFuncType) -> WrapFuncType:
                 raise
             except RETRY_BACKOFF_EXCEPTIONS as err:
                 if attempt >= max_attempts:
-                    LOGGER.debug("%s: %s error calling %s, reach max attempts (%s/%s)",self.name,type(err),func,attempt,max_attempts,exc_info=True,)
+                    LOGGER.debug(
+                        "%s: %s error calling %s, reach max attempts (%s/%s)",
+                        self.name,
+                        type(err),
+                        func,
+                        attempt,
+                        max_attempts,
+                        exc_info=True,
+                    )
                     raise
-                LOGGER.debug("%s: %s error calling %s, backing off %ss, retrying (%s/%s)...",self.name,type(err),func,BLEAK_BACKOFF_TIME,attempt,max_attempts,exc_info=True,)
+                LOGGER.debug(
+                    "%s: %s error calling %s, backing off %ss, retrying (%s/%s)...",
+                    self.name,
+                    type(err),
+                    func,
+                    BLEAK_BACKOFF_TIME,
+                    attempt,
+                    max_attempts,
+                    exc_info=True,
+                )
                 await asyncio.sleep(BLEAK_BACKOFF_TIME)
             except BLEAK_EXCEPTIONS as err:
                 if attempt >= max_attempts:
-                    LOGGER.debug("%s: %s error calling %s, reach max attempts (%s/%s): %s",self.name,type(err),func,attempt,max_attempts,err,exc_info=True,)
+                    LOGGER.debug(
+                        "%s: %s error calling %s, reach max attempts (%s/%s): %s",
+                        self.name,
+                        type(err),
+                        func,
+                        attempt,
+                        max_attempts,
+                        err,
+                        exc_info=True,
+                    )
                     raise
-                LOGGER.debug("%s: %s error calling %s, retrying  (%s/%s)...: %s",self.name,type(err),func,attempt,max_attempts,err,exc_info=True,)
+                LOGGER.debug(
+                    "%s: %s error calling %s, retrying  (%s/%s)...: %s",
+                    self.name,
+                    type(err),
+                    func,
+                    attempt,
+                    max_attempts,
+                    err,
+                    exc_info=True,
+                )
 
     return cast(WrapFuncType, _async_wrap_retry_bluetooth_connection_error)
 
+
 class CharacteristicMissingError(Exception):
     """Raised when a characteristic is missing."""
+
+
 class DeviceData:
     def __init__(self, hass, discovery_info):
         self._discovery = discovery_info
@@ -123,7 +159,7 @@ class DeviceData:
     def rssi(self):
         return self._rssi
 
-    def bledevice(self) -> BLEDevice:
+    def bledevice(self) -> BLEDevice | None:
         return self._bledevice
 
     def update_device(self):
@@ -167,7 +203,7 @@ class BLEDOMInstance:
         self._color_temp = None
         self._max_color_temp_kelvin = None
         self._min_color_temp_kelvin = None
-        self._model = None
+        self._model: str | None = None
         self._working_query_cmd = None  # Command that works for this device
         self._query_detection_done = False  # Flag to avoid retesting
         self._notification_received = False  # Flag to detect responses
@@ -201,18 +237,20 @@ class BLEDOMInstance:
 
         try:
             self._device = async_ble_device_from_address(hass, self._address)
-        except (Exception) as error:
+        except Exception as error:
             LOGGER.error("Error getting device: %s", error)
 
         for discovery_info in async_discovered_service_info(hass):
             if discovery_info.address == address:
                 devicedata = DeviceData(hass, discovery_info)
-                LOGGER.debug("device %s: %s %s",devicedata.name, devicedata.address, devicedata.rssi)
+                LOGGER.debug("device %s: %s %s", devicedata.name, devicedata.address, devicedata.rssi)
                 if devicedata.is_supported:
                     self._device_data = devicedata
 
         if not self._device:
-            raise ConfigEntryNotReady(f"You need to add bluetooth integration (https://www.home-assistant.io/integrations/bluetooth) or couldn't find a nearby device with address: {address}")
+            raise ConfigEntryNotReady(
+                f"You need to add bluetooth integration (https://www.home-assistant.io/integrations/bluetooth) or couldn't find a nearby device with address: {address}"
+            )
 
         self._detect_model()
 
@@ -221,7 +259,15 @@ class BLEDOMInstance:
         if model_config and model_config.default_rgb_gains != (1.0, 1.0, 1.0):
             r, g, b = model_config.default_rgb_gains
             self.set_rgb_gains(r, g, b)
-        LOGGER.debug('Model information for device %s : ModelNo %s, Turn on cmd %s, Turn off cmd %s, White cmd %s, rssi %s', self.name, self._model, self._turn_on_cmd, self._turn_off_cmd, self._white_cmd, self.rssi)
+        LOGGER.debug(
+            "Model information for device %s : ModelNo %s, Turn on cmd %s, Turn off cmd %s, White cmd %s, rssi %s",
+            self.name,
+            self._model,
+            self._turn_on_cmd,
+            self._turn_off_cmd,
+            self._white_cmd,
+            self.rssi,
+        )
 
     def _detect_model(self):
         """Detect the LED model from the device name and load its configuration."""
@@ -277,7 +323,7 @@ class BLEDOMInstance:
             self._rgb_gain_r = max(0.0, float(r))
             self._rgb_gain_g = max(0.0, float(g))
             self._rgb_gain_b = max(0.0, float(b))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             LOGGER.warning("Invalid RGB gains provided; keeping existing values")
 
     @staticmethod
@@ -307,19 +353,19 @@ class BLEDOMInstance:
 
     def get_white_cmd(self, intensity: int):
         if self._white_cmd is None:
-            return [0x7e, 0x00, 0x01, int(intensity*100/255), 0x00, 0x00, 0x00, 0x00, 0xef]
+            return [0x7E, 0x00, 0x01, int(intensity * 100 / 255), 0x00, 0x00, 0x00, 0x00, 0xEF]
         white_cmd = self._white_cmd.copy()
-        bb_index = white_cmd.index(0xbb) if 0xbb in white_cmd else -1
+        bb_index = white_cmd.index(0xBB) if 0xBB in white_cmd else -1
         if bb_index >= 0:
-            white_cmd[bb_index] = int(intensity*100/255)
+            white_cmd[bb_index] = int(intensity * 100 / 255)
         return white_cmd
 
     def get_effect_speed_cmd(self, value: int):
         if self._effect_speed_cmd is None:
             # Protocol: [0x7e, length, cmd_type=0x02, speed, padding, padding, padding, checksum, 0xef]
-            return [0x7e, 0x04, 0x02, int(value), 0xff, 0xff, 0xff, 0x00, 0xef]
+            return [0x7E, 0x04, 0x02, int(value), 0xFF, 0xFF, 0xFF, 0x00, 0xEF]
         effect_speed_cmd = self._effect_speed_cmd.copy()
-        bb_index = effect_speed_cmd.index(0xbb) if 0xbb in effect_speed_cmd else -1
+        bb_index = effect_speed_cmd.index(0xBB) if 0xBB in effect_speed_cmd else -1
         if bb_index >= 0:
             effect_speed_cmd[bb_index] = int(value)
         return effect_speed_cmd
@@ -327,9 +373,9 @@ class BLEDOMInstance:
     def get_effect_cmd(self, value: int):
         if self._effect_cmd is None:
             # Protocol: [0x7e, length, cmd_type=0x03, effect, sub_param, padding, padding, checksum, 0xef]
-            return [0x7e, 0x05, 0x03, int(value), 0x03, 0xff, 0xff, 0x00, 0xef]
+            return [0x7E, 0x05, 0x03, int(value), 0x03, 0xFF, 0xFF, 0x00, 0xEF]
         effect_cmd = self._effect_cmd.copy()
-        bb_index = effect_cmd.index(0xbb) if 0xbb in effect_cmd else -1
+        bb_index = effect_cmd.index(0xBB) if 0xBB in effect_cmd else -1
         if bb_index >= 0:
             effect_cmd[bb_index] = int(value)
         return effect_cmd
@@ -337,10 +383,10 @@ class BLEDOMInstance:
     def get_color_temp_cmd(self, warm: int, cold: int):
         if self._color_temp_cmd is None:
             # Protocol: [0x7e, length, cmd_type=0x05, sub_cmd=0x02, warm, cold, 0xff, checksum=0x08, 0xef]
-            return [0x7e, 0x06, 0x05, 0x02, int(warm), int(cold), 0xff, 0x08, 0xef]
+            return [0x7E, 0x06, 0x05, 0x02, int(warm), int(cold), 0xFF, 0x08, 0xEF]
         color_temp_cmd = self._color_temp_cmd.copy()
         # Find all 0xbb positions
-        bb_indices = [i for i, v in enumerate(color_temp_cmd) if v == 0xbb]
+        bb_indices = [i for i, v in enumerate(color_temp_cmd) if v == 0xBB]
         if len(bb_indices) >= 2:
             color_temp_cmd[bb_indices[0]] = int(warm)
             color_temp_cmd[bb_indices[1]] = int(cold)
@@ -352,10 +398,12 @@ class BLEDOMInstance:
         await self._write_while_connected(data)
 
     async def _write_while_connected(self, data: list[int] | bytearray):
-        LOGGER.debug(''.join(format(x, ' 03x') for x in data))
+        LOGGER.debug("".join(format(x, " 03x") for x in data))
         if self._client is None:
             raise RuntimeError("BLE client not connected")
         write_data = bytearray(data) if isinstance(data, list) else data
+        if self._write_uuid is None:
+            raise RuntimeError("BLE write characteristic not resolved")
         await self._client.write_gatt_char(self._write_uuid, write_data, False)
 
     @property
@@ -397,7 +445,6 @@ class BLEDOMInstance:
     @property
     def color_temp_kelvin(self):
         return self._color_temp_kelvin
-
 
     @property
     def effect(self):
@@ -460,7 +507,9 @@ class BLEDOMInstance:
             "state": self._connection_state.value,
             "attempts": self._connection_attempts,
             "last_error": self._last_connection_error,
-            "last_successful": self._last_successful_connection.isoformat() if self._last_successful_connection else None,
+            "last_successful": self._last_successful_connection.isoformat()
+            if self._last_successful_connection
+            else None,
             "is_connected": self._client.is_connected if self._client else False,
             "rssi": self.rssi,
             "address": self._address,
@@ -506,8 +555,9 @@ class BLEDOMInstance:
         # Try native CCT command first if device has color temp command
         if self._color_temp_cmd is not None:
             try:
-                color_temp_percent = int(((value - min_temp) * 100) /
-                                        (max_temp - min_temp)) if max_temp > min_temp else 50
+                color_temp_percent = (
+                    int(((value - min_temp) * 100) / (max_temp - min_temp)) if max_temp > min_temp else 50
+                )
                 brightness_percent = int(brightness * 100 / 255)
                 color_temp_cmd = self.get_color_temp_cmd(color_temp_percent, brightness_percent)
                 await self._write(color_temp_cmd)
@@ -520,7 +570,7 @@ class BLEDOMInstance:
         # Interpolate between warm white (2700K) and cool white (6500K) using RGB
         # Warm: amber-orange tint, Cool: slight blue tint
         # Values based on common RGB LED color temperature emulation
-        warm_rgb = (255, 138, 18)   # ~1800K - very warm/orange
+        warm_rgb = (255, 138, 18)  # ~1800K - very warm/orange
         cool_rgb = (180, 220, 255)  # ~7000K - cool/blue-white
 
         # Normalize to 0-1 range
@@ -547,7 +597,7 @@ class BLEDOMInstance:
         r, g, b = rgb
         rr, gg, bb = self._apply_rgb_gains(int(r), int(g), int(b))
         # Protocol: [0x7e, length, cmd_type=0x05, sub_cmd=0x03, R, G, B, checksum=0x10, 0xef]
-        await self._write([0x7e, 0x07, 0x05, 0x03, rr, gg, bb, 0x10, 0xef])
+        await self._write([0x7E, 0x07, 0x05, 0x03, rr, gg, bb, 0x10, 0xEF])
         self._rgb_color = rgb
 
     @retry_bluetooth_connection_error
@@ -561,7 +611,7 @@ class BLEDOMInstance:
     @retry_bluetooth_connection_error
     async def set_brightness(self, intensity: int):
         # Protocol: [0x7e, length, cmd_type=0x01, brightness, 0xff, padding, padding, checksum, 0xef]
-        await self._write([0x7e, 0x04, 0x01, int(intensity*100/255), 0xff, 0xff, 0xff, 0x00, 0xef])
+        await self._write([0x7E, 0x04, 0x01, int(intensity * 100 / 255), 0xFF, 0xFF, 0xFF, 0x00, 0xEF])
         self._brightness = intensity
 
     @retry_bluetooth_connection_error
@@ -582,7 +632,7 @@ class BLEDOMInstance:
         if not 0x80 <= value <= 0x87:
             LOGGER.warning("Invalid mic effect value: 0x%02x, must be between 0x80 and 0x87", value)
             return
-        await self._write([0x7e, 0x05, 0x03, value, 0x04, 0xff, 0xff, 0x00, 0xef])
+        await self._write([0x7E, 0x05, 0x03, value, 0x04, 0xFF, 0xFF, 0x00, 0xEF])
         self._mic_effect = value
         LOGGER.debug("Mic effect set to: 0x%02x", value)
 
@@ -592,21 +642,21 @@ class BLEDOMInstance:
         if not 0 <= value <= 100:
             LOGGER.warning("Invalid mic sensitivity value: %d, must be between 0 and 100", value)
             return
-        await self._write([0x7e, 0x04, 0x06, value, 0xff, 0xff, 0xff, 0x00, 0xef])
+        await self._write([0x7E, 0x04, 0x06, value, 0xFF, 0xFF, 0xFF, 0x00, 0xEF])
         self._mic_sensitivity = value
         LOGGER.debug("Mic sensitivity set to: %d", value)
 
     @retry_bluetooth_connection_error
     async def enable_mic(self):
         """Enable external microphone."""
-        await self._write([0x7e, 0x04, 0x07, 0x01, 0xff, 0xff, 0xff, 0x00, 0xef])
+        await self._write([0x7E, 0x04, 0x07, 0x01, 0xFF, 0xFF, 0xFF, 0x00, 0xEF])
         self._mic_enabled = True
         LOGGER.debug("External microphone enabled")
 
     @retry_bluetooth_connection_error
     async def disable_mic(self):
         """Disable external microphone."""
-        await self._write([0x7e, 0x04, 0x07, 0x00, 0xff, 0xff, 0xff, 0x00, 0xef])
+        await self._write([0x7E, 0x04, 0x07, 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0xEF])
         self._mic_enabled = False
         LOGGER.debug("External microphone disabled")
 
@@ -642,7 +692,9 @@ class BLEDOMInstance:
         self._is_on = False
 
     @retry_bluetooth_connection_error
-    async def set_rgbw_channels(self, r_on: bool = True, g_on: bool = True, b_on: bool = True, w_on: bool = True, mode: int = 0):
+    async def set_rgbw_channels(
+        self, r_on: bool = True, g_on: bool = True, b_on: bool = True, w_on: bool = True, mode: int = 0
+    ):
         """Set individual RGBW channel states.
 
         Args:
@@ -675,9 +727,17 @@ class BLEDOMInstance:
         else:
             state = 0x01 if (r_on or g_on or b_on or w_on) else 0x00
 
-        await self._write([0x7e, 0x04, 0x04, rgb_w_bits, mode, state, 0xff, 0x00, 0xef])
-        LOGGER.debug("RGBW channels set: R=%s G=%s B=%s W=%s (bitmask=0x%02x, mode=%d, state=%d)",
-                     r_on, g_on, b_on, w_on, rgb_w_bits, mode, state)
+        await self._write([0x7E, 0x04, 0x04, rgb_w_bits, mode, state, 0xFF, 0x00, 0xEF])
+        LOGGER.debug(
+            "RGBW channels set: R=%s G=%s B=%s W=%s (bitmask=0x%02x, mode=%d, state=%d)",
+            r_on,
+            g_on,
+            b_on,
+            w_on,
+            rgb_w_bits,
+            mode,
+            state,
+        )
 
     @retry_bluetooth_connection_error
     async def set_rgb_order(self, r_position: int, g_position: int, b_position: int):
@@ -693,7 +753,7 @@ class BLEDOMInstance:
         if positions != {1, 2, 3}:
             LOGGER.error("Invalid RGB positions: must use each of 1, 2, 3 exactly once")
             return
-        await self._write([0x7e, 0x06, 0x81, r_position, g_position, b_position, 0xff, 0x00, 0xef])
+        await self._write([0x7E, 0x06, 0x81, r_position, g_position, b_position, 0xFF, 0x00, 0xEF])
         LOGGER.debug("RGB channel order set: R->%d, G->%d, B->%d", r_position, g_position, b_position)
 
     @retry_bluetooth_connection_error
@@ -702,7 +762,7 @@ class BLEDOMInstance:
             value = days + 0x80
         else:
             value = days
-        await self._write([0x7e, 0x00, 0x82, hours, minutes, 0x00, 0x00, value, 0xef])
+        await self._write([0x7E, 0x00, 0x82, hours, minutes, 0x00, 0x00, value, 0xEF])
 
     @retry_bluetooth_connection_error
     async def set_scheduler_off(self, days: int, hours: int, minutes: int, enabled: bool):
@@ -710,7 +770,7 @@ class BLEDOMInstance:
             value = days + 0x80
         else:
             value = days
-        await self._write([0x7e, 0x00, 0x82, hours, minutes, 0x00, 0x01, value, 0xef])
+        await self._write([0x7E, 0x00, 0x82, hours, minutes, 0x00, 0x01, value, 0xEF])
 
     @retry_bluetooth_connection_error
     async def sync_time(self):
@@ -762,10 +822,10 @@ class BLEDOMInstance:
                 "command": cmd,
                 "description": description,
                 "device_name": self.name,
-                "model": self._model
+                "model": self._model,
             }
 
-            with open(cache_file, 'w') as f:
+            with open(cache_file, "w") as f:
                 json.dump(cache, f, indent=2)
 
             LOGGER.info("%s: Saved working query command: %s", self.name, description)
@@ -805,14 +865,12 @@ class BLEDOMInstance:
             return
 
         # Auto-detection: try each command and see which gets a response
-        LOGGER.info("%s: Auto-detecting working query command (testing %d commands)...",
-                    self.name, len(QUERY_COMMANDS))
+        LOGGER.info("%s: Auto-detecting working query command (testing %d commands)...", self.name, len(QUERY_COMMANDS))
 
         for cmd, description in QUERY_COMMANDS:
             try:
                 self._notification_received = False
-                LOGGER.debug("%s: Testing: %s -> %s", self.name, description,
-                           ' '.join(f'{x:02x}' for x in cmd))
+                LOGGER.debug("%s: Testing: %s -> %s", self.name, description, " ".join(f"{x:02x}" for x in cmd))
 
                 await self._write_while_connected(cmd)
                 await asyncio.sleep(0.4)  # Wait for response
@@ -847,8 +905,11 @@ class BLEDOMInstance:
 
         try:
             # Read directly from the characteristic (like the Android app does)
-            data = await self._client.read_gatt_char(self._read_uuid)
-            LOGGER.info("%s: Timer query response: %s", self.name, ' '.join(f'{x:02x}' for x in data))
+            client = self._client
+            if client is None:
+                return None
+            data = await client.read_gatt_char(self._read_uuid)
+            LOGGER.info("%s: Timer query response: %s", self.name, " ".join(f"{x:02x}" for x in data))
 
             # Parse the response through the notification handler
             self._notification_handler(None, bytearray(data))
@@ -928,15 +989,18 @@ class BLEDOMInstance:
             self._connection_state = ConnectionState.CONNECTING
             self._connection_attempts += 1
             LOGGER.debug("%s: Connecting (attempt %d); RSSI: %s", self.name, self._connection_attempts, self.rssi)
+            device = self._device
+            if device is None:
+                raise RuntimeError(f"No BLE device available for {self._address}")
             try:
                 client = await establish_connection(
-                        BleakClientWithServiceCache,
-                        self._device,
-                        self.name,
-                        self._disconnected,
-                        cached_services=self._cached_services,
-                        ble_device_callback=lambda: self._device,
-                    )
+                    BleakClientWithServiceCache,
+                    device,
+                    self.name,
+                    self._disconnected,
+                    cached_services=self._cached_services,
+                    ble_device_callback=lambda: device,
+                )
             except TimeoutError as e:
                 self._connection_state = ConnectionState.ERROR
                 self._last_connection_error = f"Timeout: {e}"
@@ -948,12 +1012,16 @@ class BLEDOMInstance:
 
             resolved = self._resolve_characteristics(client.services)
             if not resolved:
-                # Try to handle services failing to load
+                # Try to handle services failing to load. get_services() is absent on some
+                # bleak-retry-connector releases; the AttributeError handler covers that.
                 try:
-                    resolved = self._resolve_characteristics(await client.get_services())
-                    self._cached_services = client.get_services() if resolved else None
-                except (AttributeError):
-                    LOGGER.warning("%s: Could not resolve characteristics from services; RSSI: %s", self.name, self.rssi)
+                    await client.get_services()  # ty: ignore[missing-attribute]
+                    resolved = self._resolve_characteristics(client.services)
+                    self._cached_services = client.services if resolved else None
+                except AttributeError:
+                    LOGGER.warning(
+                        "%s: Could not resolve characteristics from services; RSSI: %s", self.name, self.rssi
+                    )
             else:
                 self._cached_services = client.services if resolved else None
 
@@ -986,7 +1054,9 @@ class BLEDOMInstance:
                         self._connection_state = ConnectionState.READY
                         LOGGER.info("%s: Notifications enabled", self.name)
                     else:
-                        LOGGER.warning("%s: Read UUID not resolved (value: %s), skipping notifications", self.name, self._read_uuid)
+                        LOGGER.warning(
+                            "%s: Read UUID not resolved (value: %s), skipping notifications", self.name, self._read_uuid
+                        )
             except Exception as e:
                 LOGGER.warning("%s: Notifications could not be enabled: %s", self.name, e)
 
@@ -1005,7 +1075,7 @@ class BLEDOMInstance:
                 data = await self._client.read_gatt_char(uuid)
                 if data:
                     # Firmware is usually ASCII string
-                    version = bytes(data).decode('utf-8', errors='ignore').strip('\x00')
+                    version = bytes(data).decode("utf-8", errors="ignore").strip("\x00")
                     if version:
                         self._firmware_version = version
                         LOGGER.info("%s: Firmware version: %s", self.name, version)
@@ -1021,7 +1091,7 @@ class BLEDOMInstance:
                 if data and len(data) >= 3:
                     # Check if it looks like a version string (ASCII printable)
                     try:
-                        version = bytes(data).decode('utf-8', errors='ignore').strip('\x00')
+                        version = bytes(data).decode("utf-8", errors="ignore").strip("\x00")
                         if version and all(c.isprintable() or c.isspace() for c in version):
                             self._firmware_version = version
                             LOGGER.info("%s: Firmware version (from read char): %s", self.name, version)
@@ -1037,9 +1107,9 @@ class BLEDOMInstance:
             device_name_lower = self._device.name.lower() if self._device and self._device.name else ""
             if device_name_lower.startswith("modelx"):
                 LOGGER.debug("Executing login command for: %s; RSSI: %s", self.name, self.rssi)
-                await self._write([0x7e, 0x07, 0x83])
+                await self._write([0x7E, 0x07, 0x83])
                 await asyncio.sleep(1)
-                await self._write([0x7e, 0x04, 0x04])
+                await self._write([0x7E, 0x04, 0x04])
                 await asyncio.sleep(1)
             else:
                 LOGGER.debug("login command for: %s not needed; RSSI: %s", self.name, self.rssi)
@@ -1054,9 +1124,9 @@ class BLEDOMInstance:
             device_name_lower = self._device.name.lower() if self._device and self._device.name else ""
             if device_name_lower.startswith("melk"):
                 LOGGER.debug("Executing init command for: %s; RSSI: %s", self.name, self.rssi)
-                await self._write([0x7e, 0x07, 0x83])
+                await self._write([0x7E, 0x07, 0x83])
                 await asyncio.sleep(1)
-                await self._write([0x7e, 0x04, 0x04])
+                await self._write([0x7E, 0x04, 0x04])
                 await asyncio.sleep(1)
             else:
                 LOGGER.debug("init command for: %s not needed; RSSI: %s", self.name, self.rssi)
@@ -1066,10 +1136,12 @@ class BLEDOMInstance:
             track = traceback.format_exc()
             LOGGER.debug(track)
 
-    def _notification_handler(self, _sender: BleakGATTCharacteristic, data: bytearray) -> None:
+    def _notification_handler(self, _sender: BleakGATTCharacteristic | None, data: bytearray) -> None:
         """Handle notification responses."""
         self._notification_received = True  # Mark that we got a response
-        LOGGER.info("%s: ✓ Notification received (%d bytes): %s", self.name, len(data), ' '.join(f'{x:02x}' for x in data))
+        LOGGER.info(
+            "%s: ✓ Notification received (%d bytes): %s", self.name, len(data), " ".join(f"{x:02x}" for x in data)
+        )
 
         # Use protocol parser
         parsed = parse_notification(data)
@@ -1082,23 +1154,32 @@ class BLEDOMInstance:
             self._timer_on_minute = parsed.timer_on_minute
             self._timer_on_days = parsed.timer_on_days
             self._timer_on_enabled = parsed.timer_on_enabled
-            LOGGER.info("%s: Timer ON: %02d:%02d days=0x%02x enabled=%s",
-                        self.name,
-                        self._timer_on_hour, self._timer_on_minute, self._timer_on_days, self._timer_on_enabled)
+            LOGGER.info(
+                "%s: Timer ON: %02d:%02d days=0x%02x enabled=%s",
+                self.name,
+                self._timer_on_hour,
+                self._timer_on_minute,
+                self._timer_on_days,
+                self._timer_on_enabled,
+            )
 
         if parsed.timer_off_hour is not None:
             self._timer_off_hour = parsed.timer_off_hour
             self._timer_off_minute = parsed.timer_off_minute
             self._timer_off_days = parsed.timer_off_days
             self._timer_off_enabled = parsed.timer_off_enabled
-            LOGGER.info("%s: Timer OFF: %02d:%02d days=0x%02x enabled=%s",
-                        self.name,
-                        self._timer_off_hour, self._timer_off_minute, self._timer_off_days, self._timer_off_enabled)
+            LOGGER.info(
+                "%s: Timer OFF: %02d:%02d days=0x%02x enabled=%s",
+                self.name,
+                self._timer_off_hour,
+                self._timer_off_minute,
+                self._timer_off_days,
+                self._timer_off_enabled,
+            )
 
         if parsed.device_time is not None:
             self._device_time = parsed.device_time
-            LOGGER.info("%s: Device time: %02d:%02d:%02d weekday=%d",
-                        self.name, *parsed.device_time)
+            LOGGER.info("%s: Device time: %02d:%02d:%02d weekday=%d", self.name, *parsed.device_time)
 
         if parsed.is_on is not None:
             self._is_on = parsed.is_on
@@ -1133,7 +1214,12 @@ class BLEDOMInstance:
         for characteristic in read_uuids:
             if char := services.get_characteristic(characteristic):
                 self._read_uuid = char.uuid
-                LOGGER.debug("%s: Found read UUID: %s with handle %s", self.name, self._read_uuid, char.handle if hasattr(char, 'handle') else 'Unknown')
+                LOGGER.debug(
+                    "%s: Found read UUID: %s with handle %s",
+                    self.name,
+                    self._read_uuid,
+                    char.handle if hasattr(char, "handle") else "Unknown",
+                )
                 break
 
         if not self._read_uuid:
@@ -1143,8 +1229,13 @@ class BLEDOMInstance:
         for characteristic in write_uuids:
             if char := services.get_characteristic(characteristic):
                 self._write_uuid = char.uuid
-                LOGGER.debug("%s: Found write UUID: %s with handle %s", self.name, self._write_uuid, char.handle if hasattr(char, 'handle') else 'Unknown')
-                if self.name == "ELK-BLEDOM" and char.handle if hasattr(char, 'handle') else 'Unknown' == 0x000d:
+                LOGGER.debug(
+                    "%s: Found write UUID: %s with handle %s",
+                    self.name,
+                    self._write_uuid,
+                    char.handle if hasattr(char, "handle") else "Unknown",
+                )
+                if self.name == "ELK-BLEDOM" and char.handle if hasattr(char, "handle") else "Unknown" == 0x000D:
                     LOGGER.debug("%s: Adjusting model for ELK-BLEDOM specific handle issue", self.name)
                     # Use ELK-BLEDDM config for this edge case
                     config = MODEL_DB["ELK-BLEDDM"]
@@ -1169,17 +1260,21 @@ class BLEDOMInstance:
             self._disconnect_timer.cancel()
         self._expected_disconnect = False
         if self._delay is not None and self._delay != 0:
-            LOGGER.debug("%s: Configured disconnect from device in %s seconds; RSSI: %s", self.name, self._delay, self.rssi)
-            self._disconnect_timer = self.loop.call_later(
-                self._delay, self._disconnect
+            LOGGER.debug(
+                "%s: Configured disconnect from device in %s seconds; RSSI: %s", self.name, self._delay, self.rssi
             )
+            self._disconnect_timer = self.loop.call_later(self._delay, self._disconnect)
 
     def _disconnected(self, client: BleakClientWithServiceCache) -> None:
         """Disconnected callback."""
         if self._expected_disconnect:
             LOGGER.debug("%s: Disconnected from device; RSSI: %s", self.name, self.rssi)
             return
-        LOGGER.warning("%s: Device unexpectedly disconnected; RSSI: %s",self.name,self.rssi,)
+        LOGGER.warning(
+            "%s: Device unexpectedly disconnected; RSSI: %s",
+            self.name,
+            self.rssi,
+        )
 
     def _disconnect(self) -> None:
         """Disconnect from device."""
@@ -1199,12 +1294,17 @@ class BLEDOMInstance:
             self._delay,
         )
         await self._execute_disconnect()
+
     async def _execute_disconnect(self) -> None:
         """Execute disconnection."""
         async with self._connect_lock:
             read_char = self._read_uuid
             client = self._client
-            LOGGER.debug("Disconnecting: READ_UUID=%s, CLIENT_CONNECTED=%s", read_char, client.is_connected if client else "No Client")
+            LOGGER.debug(
+                "Disconnecting: READ_UUID=%s, CLIENT_CONNECTED=%s",
+                read_char,
+                client.is_connected if client else "No Client",
+            )
             self._expected_disconnect = True
             self._client = None
             self._write_uuid = None
@@ -1212,7 +1312,11 @@ class BLEDOMInstance:
             if client and client.is_connected:
                 try:
                     device_name_lower = self._device.name.lower() if self._device and self._device.name else ""
-                    if not device_name_lower.startswith("melk") and not device_name_lower.startswith("ledble"):
+                    if (
+                        read_char
+                        and not device_name_lower.startswith("melk")
+                        and not device_name_lower.startswith("ledble")
+                    ):
                         await client.stop_notify(read_char)
                     await client.disconnect()
                 except Exception as e:

@@ -1,4 +1,5 @@
 """DataUpdateCoordinator for elkbledom integration."""
+
 from __future__ import annotations
 
 import logging
