@@ -252,10 +252,10 @@ class BLEDOMInstance:
                 f"You need to add bluetooth integration (https://www.home-assistant.io/integrations/bluetooth) or couldn't find a nearby device with address: {address}"
             )
 
-        self._detect_model()
+        model_name = self._detect_model()
 
         # Apply default RGB gains from MODEL_DB if defined
-        model_config = MODEL_DB.get(self._model) if self._model else None
+        model_config = MODEL_DB.get(model_name)
         if model_config and model_config.default_rgb_gains != (1.0, 1.0, 1.0):
             r, g, b = model_config.default_rgb_gains
             self.set_rgb_gains(r, g, b)
@@ -269,7 +269,7 @@ class BLEDOMInstance:
             self.rssi,
         )
 
-    def _detect_model(self):
+    def _detect_model(self) -> str:
         """Detect the LED model from the device name and load its configuration."""
         if self._device is None or self._device.name is None:
             LOGGER.warning("Device or device name is None, using default configuration")
@@ -283,7 +283,7 @@ class BLEDOMInstance:
             self._color_temp_cmd = list(first_config.color_temp_cmd)
             self._max_color_temp_kelvin = first_config.max_color_temp_k
             self._min_color_temp_kelvin = first_config.min_color_temp_k
-            return None
+            return first_config.name
         device_name_lower = self._device.name.lower()
 
         for name, config in MODEL_DB.items():
@@ -311,7 +311,7 @@ class BLEDOMInstance:
         self._color_temp_cmd = list(first_config.color_temp_cmd)
         self._max_color_temp_kelvin = first_config.max_color_temp_k
         self._min_color_temp_kelvin = first_config.min_color_temp_k
-        return None
+        return first_config.name
 
     def set_rgb_gains(self, r: float, g: float, b: float) -> None:
         """Set per-channel RGB gains.
