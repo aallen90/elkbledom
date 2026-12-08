@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import voluptuous as vol
+import probatio
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
     ATTR_COLOR_TEMP_KELVIN,
@@ -32,9 +32,8 @@ from .device import BLEDOMInstance
 PARALLEL_UPDATES = 0  # fix entity_platform parallel_updates Semaphore
 
 LOGGER = logging.getLogger(__name__)
-PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend({
-    vol.Required(CONF_MAC): cv.string
-})
+PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend({probatio.Required(CONF_MAC): cv.string})
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -47,8 +46,11 @@ async def async_setup_entry(
     coordinator = data["coordinator"]
     async_add_entities([BLEDOMLight(coordinator, instance, config_entry.data["name"], config_entry.entry_id)])
 
+
 class BLEDOMLight(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, LightEntity):
-    def __init__(self, coordinator: BLEDOMCoordinator, bledomInstance: BLEDOMInstance, name: str, entry_id: str) -> None:
+    def __init__(
+        self, coordinator: BLEDOMCoordinator, bledomInstance: BLEDOMInstance, name: str, entry_id: str
+    ) -> None:
         super().__init__(coordinator)
         self._instance = bledomInstance
         self._entry_id = entry_id
@@ -58,6 +60,7 @@ class BLEDOMLight(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, LightEnti
         self._attr_supported_features = LightEntityFeature.EFFECT
         self._attr_color_mode = ColorMode.COLOR_TEMP
         self._attr_name = name
+        self._device_name = name
         self._attr_effect = None
         self._attr_unique_id = self._instance.address
         self._attr_has_entity_name = True
@@ -105,17 +108,16 @@ class BLEDOMLight(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, LightEnti
     @property
     def rgb_color(self) -> tuple[int, int, int] | None:
         if self._instance.rgb_color:
-            return match_max_scale((255,), self._instance.rgb_color)
+            r, g, b = match_max_scale((255,), self._instance.rgb_color)
+            return (r, g, b)
         return None
 
     @property
     def device_info(self):
         """Return device info."""
         return DeviceInfo(
-            identifiers={
-                (DOMAIN, self._instance.address)
-            },
-            name=self.name,
+            identifiers={(DOMAIN, self._instance.address)},
+            name=self._device_name,
             manufacturer="ELK",
             model=self._instance._model or "BLEDOM",
             connections={(device_registry.CONNECTION_BLUETOOTH, self._instance.address)},
@@ -162,7 +164,10 @@ class BLEDOMLight(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, LightEnti
                     LOGGER.warning(f"Invalid RGB color data, skipping: {e}")
 
             # Restore color temperature
-            elif ATTR_COLOR_TEMP_KELVIN in last_state.attributes and last_state.attributes[ATTR_COLOR_TEMP_KELVIN] is not None:
+            elif (
+                ATTR_COLOR_TEMP_KELVIN in last_state.attributes
+                and last_state.attributes[ATTR_COLOR_TEMP_KELVIN] is not None
+            ):
                 try:
                     self._instance._color_temp_kelvin = last_state.attributes[ATTR_COLOR_TEMP_KELVIN]
                     self._attr_color_mode = ColorMode.COLOR_TEMP
@@ -218,7 +223,7 @@ class BLEDOMLight(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, LightEnti
 
         if ATTR_COLOR_TEMP_KELVIN in kwargs:
             self._attr_color_mode = ColorMode.COLOR_TEMP
-            if kwargs[ATTR_COLOR_TEMP_KELVIN] != self.color_temp:
+            if kwargs[ATTR_COLOR_TEMP_KELVIN] != self.color_temp_kelvin:
                 self._attr_effect = None
                 brightness = kwargs.get(ATTR_BRIGHTNESS, self.brightness)
                 await self._instance.set_color_temp_kelvin(kwargs[ATTR_COLOR_TEMP_KELVIN], brightness)

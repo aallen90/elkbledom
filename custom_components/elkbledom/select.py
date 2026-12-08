@@ -17,6 +17,7 @@ from .device import BLEDOMInstance
 
 LOG = logging.getLogger(__name__)
 
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
@@ -25,10 +26,13 @@ async def async_setup_entry(
     data = hass.data[DOMAIN][config_entry.entry_id]
     instance = data["instance"]
     coordinator = data["coordinator"]
-    async_add_entities([
-        BLEDOMMicEffect(coordinator, instance, config_entry.entry_id),
-        BLEDOMRGBOrder(coordinator, instance, config_entry.entry_id),
-    ])
+    async_add_entities(
+        [
+            BLEDOMMicEffect(coordinator, instance, config_entry.entry_id),
+            BLEDOMRGBOrder(coordinator, instance, config_entry.entry_id),
+        ]
+    )
+
 
 class BLEDOMMicEffect(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, SelectEntity):
     """Microphone Effect selector entity."""
@@ -56,13 +60,10 @@ class BLEDOMMicEffect(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, Selec
     def device_info(self) -> DeviceInfo:
         """Return device info."""
         return DeviceInfo(
-            identifiers={
-                (DOMAIN, self._instance.address)
-            },
+            identifiers={(DOMAIN, self._instance.address)},
             manufacturer="ELK",
             model=self._instance._model or "BLEDOM",
-            connections={(device_registry.CONNECTION_BLUETOOTH,
-                          self._instance.address)},
+            connections={(device_registry.CONNECTION_BLUETOOTH, self._instance.address)},
         )
 
     async def async_select_option(self, option: str) -> None:
@@ -116,13 +117,10 @@ class BLEDOMRGBOrder(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, Select
     def device_info(self) -> DeviceInfo:
         """Return device info."""
         return DeviceInfo(
-            identifiers={
-                (DOMAIN, self._instance.address)
-            },
+            identifiers={(DOMAIN, self._instance.address)},
             manufacturer="ELK",
             model=self._instance._model or "BLEDOM",
-            connections={(device_registry.CONNECTION_BLUETOOTH,
-                          self._instance.address)},
+            connections={(device_registry.CONNECTION_BLUETOOTH, self._instance.address)},
         )
 
     async def async_select_option(self, option: str) -> None:

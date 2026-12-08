@@ -1,7 +1,7 @@
 I got {
     "name": "ElkBLEDOM Development",
-    "image": "mcr.microsoft.com/devcontainers/python:3.13",
-    "postCreateCommand": "pip install homeassistant bleak bleak-retry-connector pytest ruff",
+    "image": "mcr.microsoft.com/devcontainers/python:3.14",
+    "postCreateCommand": "pip install homeassistant bleak bleak-retry-connector ruff ty",
     "customizations": {
         "vscode": {
             "extensions": [

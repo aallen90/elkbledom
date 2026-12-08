@@ -18,6 +18,7 @@ from .device import BLEDOMInstance
 
 LOG = logging.getLogger(__name__)
 
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
@@ -26,9 +27,8 @@ async def async_setup_entry(
     data = hass.data[DOMAIN][config_entry.entry_id]
     instance = data["instance"]
     coordinator = data["coordinator"]
-    async_add_entities([
-        BLEDOMMicSwitch(coordinator, instance, config_entry.entry_id)
-    ])
+    async_add_entities([BLEDOMMicSwitch(coordinator, instance, config_entry.entry_id)])
+
 
 class BLEDOMMicSwitch(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, SwitchEntity):
     """Microphone Enable/Disable switch entity."""
@@ -55,13 +55,10 @@ class BLEDOMMicSwitch(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, Switc
     def device_info(self) -> DeviceInfo:
         """Return device info."""
         return DeviceInfo(
-            identifiers={
-                (DOMAIN, self._instance.address)
-            },
+            identifiers={(DOMAIN, self._instance.address)},
             manufacturer="ELK",
             model=self._instance._model or "BLEDOM",
-            connections={(device_registry.CONNECTION_BLUETOOTH,
-                          self._instance.address)},
+            connections={(device_registry.CONNECTION_BLUETOOTH, self._instance.address)},
         )
 
     async def async_turn_on(self, **kwargs: Any) -> None:

@@ -20,6 +20,7 @@ from .device import BLEDOMInstance
 
 LOG = logging.getLogger(__name__)
 
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
@@ -28,10 +29,13 @@ async def async_setup_entry(
     data = hass.data[DOMAIN][config_entry.entry_id]
     instance = data["instance"]
     coordinator = data["coordinator"]
-    async_add_entities([
-        BLEDOMEffectSpeed(coordinator, instance, config_entry.entry_id),
-        BLEDOMMicSensitivity(coordinator, instance, config_entry.entry_id)
-    ])
+    async_add_entities(
+        [
+            BLEDOMEffectSpeed(coordinator, instance, config_entry.entry_id),
+            BLEDOMMicSensitivity(coordinator, instance, config_entry.entry_id),
+        ]
+    )
+
 
 class BLEDOMEffectSpeed(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, NumberEntity):
     """Effect Speed entity."""
@@ -65,13 +69,10 @@ class BLEDOMEffectSpeed(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, Num
     def device_info(self) -> DeviceInfo:
         """Return device info."""
         return DeviceInfo(
-            identifiers={
-                (DOMAIN, self._instance.address)
-            },
+            identifiers={(DOMAIN, self._instance.address)},
             manufacturer="ELK",
             model=self._instance._model or "BLEDOM",
-            connections={(device_registry.CONNECTION_BLUETOOTH,
-                          self._instance.address)},
+            connections={(device_registry.CONNECTION_BLUETOOTH, self._instance.address)},
         )
 
     async def async_set_native_value(self, value: float) -> None:
@@ -89,8 +90,9 @@ class BLEDOMEffectSpeed(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, Num
             try:
                 self._effect_speed = int(float(last_state.state))
                 LOG.debug(f"Restored effect speed for {self.name}: {self._effect_speed}")
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 LOG.debug(f"Could not restore effect speed for {self.name}, using default")
+
 
 class BLEDOMMicSensitivity(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, NumberEntity):
     """Microphone Sensitivity entity."""
@@ -121,13 +123,10 @@ class BLEDOMMicSensitivity(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, 
     def device_info(self) -> DeviceInfo:
         """Return device info."""
         return DeviceInfo(
-            identifiers={
-                (DOMAIN, self._instance.address)
-            },
+            identifiers={(DOMAIN, self._instance.address)},
             manufacturer="ELK",
             model=self._instance._model or "BLEDOM",
-            connections={(device_registry.CONNECTION_BLUETOOTH,
-                          self._instance.address)},
+            connections={(device_registry.CONNECTION_BLUETOOTH, self._instance.address)},
         )
 
     async def async_set_native_value(self, value: float) -> None:
@@ -144,7 +143,7 @@ class BLEDOMMicSensitivity(CoordinatorEntity[BLEDOMCoordinator], RestoreEntity, 
             try:
                 self._mic_sensitivity = int(float(last_state.state))
                 LOG.debug(f"Restored mic sensitivity for {self.name}: {self._mic_sensitivity}")
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 LOG.debug(f"Could not restore mic sensitivity for {self.name}, using default (50)")
         else:
             LOG.debug(f"No previous state found for {self.name}")

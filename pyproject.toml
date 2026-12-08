@@ -1,35 +1,51 @@
 [project]
 name = "elkbledom"
-version = "1.6.3"
+version = "2.0.0"
 description = "Home Assistant integration for ELK-BLEDOM and compatible Bluetooth LED controllers"
 readme = "README.md"
 license = {text = "Apache-2.0"}
-requires-python = ">=3.11"
+requires-python = ">=3.14.2"
 dependencies = [
-    "homeassistant",
+    "homeassistant>=2026.10.0",
     "bleak>=2.0.0",
     "bleak-retry-connector>=3.5.0",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
-    "pytest",
-    "pytest-asyncio",
-    "pytest-homeassistant-custom-component",
     "ruff",
+    "ty",
+]
+# The test harness pins one exact Home Assistant release. It currently pins 2026.10.4.
+test = [
+    "pytest-homeassistant-custom-component==0.13.375",
+    "aiousbwatcher",
+    "serialx",
 ]
 
-[tool.pyright]
-pythonVersion = "3.11"
-typeCheckingMode = "basic"
-# These modules are runtime dependencies provided by HA
-reportMissingImports = false
-reportMissingModuleSource = false
-
 [tool.ruff]
-target-version = "py311"
+target-version = "py314"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B"]
+select = ["E", "F", "W", "I", "UP", "B", "TID"]
 ignore = ["E501"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"voluptuous".msg = "Use probatio instead. Home Assistant no longer installs voluptuous."
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ty.src]
+include = ["custom_components"]
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.rules]
+# HA entities override writable Entity attributes (is_on, device_info, ...) with
+# properties. This is the documented HA pattern and works at runtime.
+incompatible-property-override = "ignore"

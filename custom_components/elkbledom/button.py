@@ -16,6 +16,7 @@ from .device import BLEDOMInstance
 
 LOG = logging.getLogger(__name__)
 
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
@@ -24,9 +25,7 @@ async def async_setup_entry(
     data = hass.data[DOMAIN][config_entry.entry_id]
     instance = data["instance"]
     coordinator = data["coordinator"]
-    async_add_entities([
-        BLEDOMSyncTimeButton(coordinator, instance, config_entry.entry_id)
-    ])
+    async_add_entities([BLEDOMSyncTimeButton(coordinator, instance, config_entry.entry_id)])
 
 
 class BLEDOMSyncTimeButton(CoordinatorEntity[BLEDOMCoordinator], ButtonEntity):
@@ -49,9 +48,7 @@ class BLEDOMSyncTimeButton(CoordinatorEntity[BLEDOMCoordinator], ButtonEntity):
     @property
     def device_info(self) -> DeviceInfo:
         return DeviceInfo(
-            identifiers={
-                (DOMAIN, self._instance.address)
-            },
+            identifiers={(DOMAIN, self._instance.address)},
             manufacturer="ELK",
             model=self._instance._model or "BLEDOM",
             connections={(device_registry.CONNECTION_BLUETOOTH, self._instance.address)},
